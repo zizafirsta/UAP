@@ -17,6 +17,9 @@ class TodoFormController extends GetxController {
 
   TodoModel? todo;
 
+  final selectedTime = Rxn<TimeOfDay>();
+  final selectedDate = Rxn<DateTime>();
+
   bool get isEditing => todo != null;
 
   @override
@@ -93,6 +96,25 @@ class TodoFormController extends GetxController {
       isLoading.value = false;
     }
   }
+
+  Future<void> pickTime(BuildContext context) async {
+    final t = await showTimePicker(
+      context: context,
+      initialTime: selectedTime.value ?? TimeOfDay.now(),
+    );
+    if (t != null) selectedTime.value = t;
+  }
+
+  Future<void> pickDate(BuildContext context) async {
+    final now = DateTime.now();
+    final d = await showDatePicker(
+      context: context,
+      initialDate: selectedDate.value ?? now,
+      firstDate: DateTime(now.year - 5),
+      lastDate: DateTime(now.year + 5),
+    );
+    if (d != null) selectedDate.value = d;
+  }
 }
 
 class TodoFormView extends StatelessWidget {
@@ -105,67 +127,148 @@ class TodoFormView extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Scaffold(
-      backgroundColor: theme.colorScheme.surface,
-      appBar: AppBar(
-        title: Text(
-          controller.isEditing ? AppStrings.editTodo : AppStrings.addTodo,
-        ),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Form(
-          key: controller.formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Obx(
-                () => TextFormField(
-                  controller: controller.titleController,
-                  decoration: const InputDecoration(
-                    labelText: AppStrings.todoTitle,
-                    prefixIcon: Icon(Icons.check_circle_outline),
-                  ),
-                  textInputAction: TextInputAction.next,
-                  validator: controller.validateTitle,
-                  enabled: !controller.isLoading.value,
+      backgroundColor: Colors.transparent,
+      body: GestureDetector(
+        onTap: () => Get.back(),
+        child: Container(
+          color: Colors.black54,
+          alignment: Alignment.center,
+          child: GestureDetector(
+            onTap: () {}, // absorb taps inside the card
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Card(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
                 ),
-              ),
-              const SizedBox(height: 16),
-              Obx(
-                () => TextFormField(
-                  controller: controller.descriptionController,
-                  decoration: const InputDecoration(
-                    labelText: AppStrings.todoDescription,
-                    alignLabelWithHint: true,
+                margin: const EdgeInsets.all(24),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 18,
                   ),
-                  maxLines: 5,
-                  textInputAction: TextInputAction.newline,
-                  minLines: 3,
-                  enabled: !controller.isLoading.value,
-                ),
-              ),
-              const SizedBox(height: 32),
-              Obx(
-                () => FilledButton(
-                  onPressed:
-                      controller.isLoading.value ? null : controller.submitForm,
-                  child: controller.isLoading.value
-                      ? SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: theme.colorScheme.onPrimary,
-                          ),
-                        )
-                      : Text(
-                          controller.isEditing
-                              ? AppStrings.editTodo
-                              : AppStrings.addTodo,
+                  child: Form(
+                    key: controller.formKey,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Title row with back, title, icons
+                        Row(
+                          children: [
+                            IconButton(
+                              onPressed: () => Get.back(),
+                              icon: const Icon(Icons.arrow_back),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                controller.isEditing ? 'Edit Services' : 'Add Services',
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.titleLarge,
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: () => controller.pickTime(context),
+                              icon: const Icon(Icons.access_time),
+                            ),
+                            IconButton(
+                              onPressed: () => controller.pickDate(context),
+                              icon: const Icon(Icons.calendar_month),
+                            ),
+                          ],
                         ),
+                        const SizedBox(height: 8),
+
+                        // show selected date/time if any
+                        Obx(() {
+                          final t = controller.selectedTime.value;
+                          final d = controller.selectedDate.value;
+                          if (t == null && d == null) return const SizedBox.shrink();
+                          String text = '';
+                          if (d != null) {
+                            text += '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+                          }
+                          if (t != null) {
+                            if (text.isNotEmpty) text += ' • ';
+                            text += '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+                          }
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 8.0),
+                            child: Text(
+                              text,
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          );
+                        }),
+
+                        // Mesin field (plain input)
+                        Obx(
+                          () => TextFormField(
+                            controller: controller.titleController,
+                            decoration: InputDecoration(
+                              labelText: 'Mesin',
+                              hintText: 'Ketik jenis mesin atau layanan...',
+                              prefixIcon: const Icon(Icons.local_laundry_service),
+                              border: const OutlineInputBorder(),
+                            ),
+                            textInputAction: TextInputAction.next,
+                            validator: controller.validateTitle,
+                            enabled: !controller.isLoading.value,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+
+                        // Detail field
+                        Obx(
+                          () => TextFormField(
+                            controller: controller.descriptionController,
+                            decoration: const InputDecoration(
+                              labelText: 'Detail...',
+                              alignLabelWithHint: true,
+                              border: OutlineInputBorder(),
+                            ),
+                            maxLines: 5,
+                            minLines: 3,
+                            textInputAction: TextInputAction.newline,
+                            enabled: !controller.isLoading.value,
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+
+                        // Save button
+                        Obx(
+                          () => SizedBox(
+                            height: 48,
+                            child: FilledButton(
+                              onPressed: controller.isLoading.value
+                                  ? null
+                                  : controller.submitForm,
+                              style: FilledButton.styleFrom(
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                              child: controller.isLoading.value
+                                  ? SizedBox(
+                                      height: 20,
+                                      width: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: theme.colorScheme.onPrimary,
+                                      ),
+                                    )
+                                  : const Text('Simpan'),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),
